@@ -47,6 +47,14 @@ def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def _decode(data: bytes) -> tuple[str, str | None]:
+    """UTF-8 first; if the bytes are not valid UTF-8, fall back to Windows-1252 and say so."""
+    try:
+        return data.decode("utf-8"), None
+    except UnicodeDecodeError:
+        return data.decode("cp1252", "replace"), "not valid UTF-8 (declared or assumed); decoded as Windows-1252"
+
+
 def _clean(text: str) -> tuple[str, int]:
     n = len(INVISIBLE.findall(text))
     text = INVISIBLE.sub("", text)
@@ -120,6 +128,11 @@ def _eml(data: bytes) -> tuple[str, str, dict]:
     for part in msg.iter_attachments():
         fname = part.get_filename() or "attachment"
         attachments.append(fname)
+        ctype = part.get_content_type()
+        if fname.lower().endswith((".ics", ".txt", ".csv")) or ctype in ("text/calendar", "text/plain", "text/csv"):
+            raw = part.get_payload(decode=True) or b""
+            body += f"\n\n[Attachment: {fname}]\n" + _decode(raw)[0]
+            continue
         if fname.lower().endswith(".pdf"):
             try:
                 body += f"\n\n[Attachment: {fname}]\n" + _pdf_text(part.get_payload(decode=True))
@@ -155,11 +168,16 @@ def read_document(path: Path, max_mb: float = 10.0, max_chars: int = 40000) -> D
         elif ext == ".eml":
             text, hidden, doc.meta = _eml(data)
         elif ext in (".html", ".htm"):
-            text, hidden = _html_split(data.decode("utf-8", "replace"))
+            raw, note = _decode(data)
+            text, hidden = _html_split(raw)
+            if note:
+                doc.meta["Encoding"] = note
         elif ext == ".docx":
             text = _docx_text(data)
         else:
-            text = data.decode("utf-8", "replace")
+            text, note = _decode(data)
+            if note:
+                doc.meta["Encoding"] = note
         text, n1 = _clean(text)
         hidden, n2 = _clean(hidden)
         doc.text, doc.hidden_text, doc.invisible_chars = text, hidden, n1 + n2

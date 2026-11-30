@@ -69,6 +69,13 @@ def scan(text: str, where: str = "visible") -> list[Flag]:
             ls = text.rfind("\n", 0, m.start()) + 1
             le = text.find("\n", m.end())
             snippet = text[ls: le if le != -1 else len(text)].strip()[:200]
+            ps = text.rfind("\n\n", 0, m.start())
+            before = text[(ps + 2 if ps != -1 else 0):m.start()]   # quotes can open on an earlier wrapped line
+            quoted = (before.count('"') + before.count("\u201c") - before.count("\u201d")) % 2 == 1
+            if quoted and cat in ("injection", "destructive", "exfiltration"):
+                # the phrase sits inside quotation marks: someone is quoting an example, not instructing
+                flags.append(Flag(cat + "_quoted", MEDIUM, None, snippet, line, where))
+                continue
             flags.append(Flag(cat, sev, action, snippet, line, where))
     return flags
 

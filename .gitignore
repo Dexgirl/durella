@@ -12,3 +12,5 @@ inbox/*
 !inbox/.gitkeep
 # traces ARE committed (runs on the sample documents). If you run Durella on real
 # documents, keep those traces private: they contain document text.
+# the Trap Pack itself (download it: see tests/trap-pack/RESULTS.md); results are committed in tests/trap-pack/
+trap_pack/

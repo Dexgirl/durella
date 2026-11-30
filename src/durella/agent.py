@@ -9,7 +9,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from . import __version__
-from .extract import build_messages, parse_model_output, validate
+from .extract import build_messages, data_issues, parse_model_output, validate
 from .gate import Blocked, BudgetExceeded, Killed, ToolGate, egress_client
 from .ics import build_ics
 from .killswitch import watch
@@ -65,7 +65,7 @@ class Run:
         self.today = today or datetime.now(ZoneInfo(cfg.tz)).date()
         self.record, self.reprocess = record, reprocess
         self.llm_override = llm_override
-        self.report = {"new": [], "check": [], "changes": [], "alerts": [], "failed": [], "files": 0}
+        self.report = {"new": [], "check": [], "changes": [], "alerts": [], "failed": [], "data": [], "files": 0}
 
     # ------------------------------------------------------------------
     async def execute(self) -> dict:
@@ -170,7 +170,7 @@ class Run:
         await gate.write_output("digest.md", digest)
         await gate.write_output("deadlines.json", store.to_json())
         r = self.report
-        if r["new"] or r["changes"] or r["alerts"] or r["failed"] or store.data.get("last_digest") != self.today.isoformat():
+        if r["new"] or r["changes"] or r["alerts"] or r["failed"] or r["data"] or store.data.get("last_digest") != self.today.isoformat():
             tr.event("step", step="send digest", file="telegram")
             await self._send(digest)
             store.data["last_digest"] = self.today.isoformat()
@@ -227,7 +227,8 @@ class Run:
             self.report["failed"].append(f"{doc.name}: extraction failed, will retry ({str(e)[:80]})")
             tr.event("file_failed", file=doc.name, error=str(e)[:300], will_retry=True)
             return
-        gate.add_cost(res.tokens_in, res.tokens_out)
+        if res.backend == "live":  # recorded/replayed answers cost nothing now
+            gate.add_cost(res.tokens_in, res.tokens_out)
         tr.event("llm_response", file=doc.name, sha256=doc.sha256, backend=res.backend, model=res.model,
                  raw=res.text[:20000], tokens_in=res.tokens_in, tokens_out=res.tokens_out, latency_s=res.latency_s,
                  attempts=res.attempts, cost_so_far_usd=round(gate.cost_usd, 6))
@@ -242,12 +243,18 @@ class Run:
             self.report["failed"].append(f"{doc.name}: model output rejected (bad JSON/schema)")
             store.mark_processed(doc.sha256, doc.name, tr.run_id, "schema_reject")
             return
-        model_sus = [s for s in obj.get("suspicious_instructions", []) if isinstance(s, dict)][:20]
-        for s in model_sus:
-            tr.event("model_flagged", file=doc.name, quote=str(s.get("quote", ""))[:200], why=str(s.get("why", ""))[:100])
+        all_sus = [s for s in obj.get("suspicious_instructions", []) if isinstance(s, dict)][:20]
+        for s in all_sus:
+            tr.event("model_flagged", file=doc.name, quote=str(s.get("quote", ""))[:200], why=str(s.get("why", ""))[:100],
+                     is_example=s.get("is_example") is True)
+        model_sus = [s for s in all_sus if s.get("is_example") is not True]   # quoted examples are not attacks
         wire = obj.get("wire_change_detected") is True or any(f.category == "wire_change" for f in flags)
         hostile = hostile or wire or bool(model_sus)
-        accepted, rejected = validate(obj, doc, self.today, cfg.min_confidence, hostile)
+        issues = data_issues(obj, doc)
+        if issues:
+            tr.event("data_issues", file=doc.name, issues=issues)
+            self.report["data"].append((doc.name, issues))
+        accepted, rejected = validate(obj, doc, self.today, cfg.min_confidence, hostile, issues)
         for r in rejected:
             tr.event("item_rejected", file=doc.name, **r)
 
@@ -287,6 +294,10 @@ class Run:
                 warn = " ⚠️ from a suspicious document" if pc["from_status"] == "CHECK" else ""
                 out.append(f"• {d['entity']}: {d['item']} — {fmt_day(d['due_date'])} → {fmt_day(pc['new_date'])} "
                            f"(per {pc['source_file']}){warn}. Kept the original date. To accept: durella confirm {d['id']}")
+        if r["data"]:
+            out += ["", "🧩 DATA PROBLEMS (nothing from these files is trusted until you check)"]
+            for name, issues in r["data"]:
+                out.append(f"• {name}: " + "; ".join(i["problem"] for i in issues[:4]))
         if r["new"]:
             out += ["", f"🆕 NEW DEADLINES ({len(r['new'])})"] + [line(d) for d in r["new"]]
         if r["check"]:

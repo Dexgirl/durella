@@ -25,7 +25,7 @@ These documents are also exactly where fraud lands: "our bank details have chang
 Needs Python 3.10+ (Linux, macOS or WSL).
 
 ```bash
-git clone https://github.com/<you>/durella && cd durella
+git clone https://github.com/Dexgirl/durella && cd durella
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env            # leave it empty for the free mock run
