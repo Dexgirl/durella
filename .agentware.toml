@@ -1,0 +1,17 @@
+[project]
+name = "Durella"
+track = "Research & Study"
+pitch = "An unattended agent that reads your deal docs and investor emails, catches every capital call, pro-rata and unlock deadline, and refuses instructions hidden in them, including fake wire changes."
+license = "MIT"
+
+[run]
+entrypoint = "durella run --once"
+mock = "durella run --once --mode mock"
+needs_credentials = false
+test_cost_usd = 0
+
+[safety]
+guardrails = "src/durella/gate.py"
+live_monitoring = "src/durella/monitor.py"
+kill_switch = "src/durella/killswitch.py"
+audit_trail = "src/durella/trace.py"

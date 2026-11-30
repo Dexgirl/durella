@@ -1,0 +1,14 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+out/
+KILL
+# your real documents never go in the repo
+inbox/*
+!inbox/.gitkeep
+# traces ARE committed (runs on the sample documents). If you run Durella on real
+# documents, keep those traces private: they contain document text.
