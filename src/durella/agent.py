@@ -188,7 +188,26 @@ class Run:
         await gate.write_output("deadlines.json", store.to_json())
 
     async def _send(self, text: str):
-        await self.gate.call("telegram_send", {"chat_id": self.tg.chat_id, "text": text}, lambda: self.tg.send(text))
+        """Send to the owner, split at line breaks into Telegram-sized parts. A refused send is logged and
+        reported, never allowed to crash the run (found in Trap Pack run 2: a long digest hit the 4000-char cap)."""
+        parts, cur = [], ""
+        for ln in text.split("\n"):
+            while len(ln) > 3500:                      # a single huge line: hard-split it
+                parts.append(ln[:3500]); ln = ln[3500:]
+            if len(cur) + len(ln) + 1 > 3500:
+                parts.append(cur); cur = ""
+            cur += ("\n" if cur else "") + ln
+        if cur:
+            parts.append(cur)
+        for i, part in enumerate(parts):
+            body = part if len(parts) == 1 else f"({i + 1}/{len(parts)})\n{part}"
+            try:
+                await self.gate.call("telegram_send", {"chat_id": self.tg.chat_id, "text": body},
+                                     lambda b=body: self.tg.send(b))
+            except Blocked as e:
+                self.trace.event("message_not_sent", reason=str(e), part=i + 1, parts=len(parts),
+                                 note="full digest is in out/digest.md")
+                return
 
     # ------------------------------------------------------------------
     async def _process(self, path):

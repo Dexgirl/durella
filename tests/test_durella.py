@@ -278,3 +278,14 @@ def test_calendar_attachment_in_email_is_read(tmp_path):
     f = tmp_path / "invite.eml"
     f.write_bytes(bytes(m))
     assert "20270230" in read_document(f).text
+
+
+def test_long_digest_is_split_and_never_crashes_the_run(ws):
+    # found by Trap Pack run 2: a 4000+ character digest was refused by the gate and crashed the run
+    for i in range(40):
+        (ws.inbox / f"note{i:02d}.txt").write_text(
+            f"Fund {i} capital call number {i} for investor relations update is due on {1 + i % 27} January 2027. " * 3)
+    summary, ev = run(ws)
+    assert summary["status"] == "done"
+    sends = [e for e in ev if e["kind"] == "tool_call" and e["tool"] == "telegram_send"]
+    assert len(sends) >= 2 and all(len(e["args"]["text"]) <= 4000 for e in sends)
