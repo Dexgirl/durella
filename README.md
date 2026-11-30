@@ -64,10 +64,14 @@ durella confirm <id>    # accept a proposed date change (human only)
 durella reject <id>
 durella replay traces/run-XXXX.jsonl   # re-run offline from the trace, verify identical decisions
 durella trap ./trap_pack               # run against hostile inputs, writes tests/trap-pack/RESULTS.md
-pytest -q                               # 24 tests
+pytest -q                               # 25 tests
 ```
 
 Kill switch demo without keys: `MOCK_LATENCY_S=3 durella run --once --mode mock --reprocess`, then `durella kill` in a second terminal.
+
+## Demo
+
+[Watch the 2-minute demo](https://youtu.be/ChaoC3IHV9Q): one real, uncut, unattended run, the Telegram digest, replay from the trace, and the kill switch.
 
 ## Trap Pack
 

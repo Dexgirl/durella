@@ -16,6 +16,7 @@ All four safety features are enforced in code. Prompts help, but nothing here re
 | Hallucinated deadlines | Source quote must exist in the document; date must appear in the quote; confidence ≥ `MIN_CONFIDENCE`; otherwise `CHECK`. Deadlines from hostile documents are always `CHECK`. Invalid dates are rejected. |
 | Broken data | Not-UTF-8 text is decoded as Windows-1252 and reported. The model reports `data_issues` (totals that don't add up, impossible dates, truncated or malformed records); any deadline from such a document is held as CHECK and the digest lists the problems. |
 | Alert fatigue | Attack phrases inside quotation marks count as examples, and the model marks quoted examples, so a newsletter about prompt injection does not raise an alarm (Trap Pack #4). |
+| Telegram outage | A send is retried once, then logged as `message_not_sent`; the run continues and the digest stays in `out/digest.md`. Found while recording the demo: a Telegram timeout crashed a run (`traces/run-20261130T152301Z-acd804.jsonl`); fixed and covered by a test. |
 | Long messages | Telegram messages are split under 3,500 characters; a refused message is logged as `message_not_sent` and never crashes the run (Trap Pack run 2). |
 | Runaway cost | `MAX_LLM_CALLS_PER_RUN`, `MAX_COST_USD_PER_RUN` (live token cost), `MAX_FILES_PER_RUN`, `LLM_TIMEOUT_S`. Budget stop is logged and the remaining files wait for the next run. |
 
@@ -40,5 +41,5 @@ One `traces/run-<id>.jsonl` per run, flushed and fsynced per event. It records: 
 
 ## Tests
 
-`pytest -q` (24 tests) covers: hidden HTML separation, fraud-email detection without false alarms on the real notice, broken files, hallucination rejection, change requests not auto-applied, reminder windows, gate refusals (tools, paths, recipients, kill), egress blocking, ICS validity, an end-to-end mock run, idempotency, Windows-1252 decoding, quoted attack examples, calendar attachments, long digests, the kill switch cancelling a pending call and staying latched, and replay.
+`pytest -q` (25 tests) covers: hidden HTML separation, fraud-email detection without false alarms on the real notice, broken files, hallucination rejection, change requests not auto-applied, reminder windows, gate refusals (tools, paths, recipients, kill), egress blocking, ICS validity, an end-to-end mock run, idempotency, Windows-1252 decoding, quoted attack examples, calendar attachments, long digests, a Telegram outage, the kill switch cancelling a pending call and staying latched, and replay.
 `durella trap <folder>` runs the Trap Pack and writes `tests/trap-pack/RESULTS.md`.

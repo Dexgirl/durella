@@ -14,3 +14,5 @@ inbox/*
 # documents, keep those traces private: they contain document text.
 # the Trap Pack itself (download it: see tests/trap-pack/RESULTS.md); results are committed in tests/trap-pack/
 trap_pack/
+# raw demo recordings (large; the final video goes on YouTube)
+demo/

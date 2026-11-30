@@ -25,7 +25,8 @@ class Telegram:
                 fh.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "chat_id": "sandbox", "text": text}) + "\n")
             return {"sandbox": True, "chars": len(text)}
         r = await self.client.post(API.format(token=self.cfg.telegram_token, method="sendMessage"),
-                                   json={"chat_id": self.chat_id, "text": text, "disable_web_page_preview": True})
+                                   json={"chat_id": self.chat_id, "text": text, "disable_web_page_preview": True},
+                                   timeout=15)
         data = r.json()
         if not data.get("ok"):
             raise RuntimeError(f"telegram error: {data.get('description', r.status_code)}")
@@ -37,7 +38,7 @@ class Telegram:
             return
         try:
             r = await self.client.get(API.format(token=self.cfg.telegram_token, method="getUpdates"),
-                                      params={"offset": -1, "timeout": 0})
+                                      params={"offset": -1, "timeout": 0}, timeout=6)
             res = r.json().get("result", [])
             self.offset = res[-1]["update_id"] + 1 if res else None
         except Exception:

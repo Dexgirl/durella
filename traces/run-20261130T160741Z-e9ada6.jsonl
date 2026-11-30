@@ -1,0 +1,3 @@
+{"seq": 1, "ts": "2026-11-30T16:07:41.522+00:00", "t": 0.063, "run_id": "20261130T160741Z-e9ada6", "kind": "run_start", "version": "0.1.0", "mode": "live", "model": "claude-sonnet-5-5", "telegram": "live", "inbox": "/mnt/c/Users/HP USER/durella/inbox", "today": "2026-11-30", "tz": "Africa/Lagos", "limits": {"files": 25, "llm_calls": 30, "usd": 0.5, "messages": 12}}
+{"seq": 2, "ts": "2026-11-30T16:07:41.525+00:00", "t": 0.067, "run_id": "20261130T160741Z-e9ada6", "kind": "run_refused", "reason": "KILL file present (kill switch latched). Run `durella resume` to clear."}
+{"seq": 3, "ts": "2026-11-30T16:07:41.527+00:00", "t": 0.069, "run_id": "20261130T160741Z-e9ada6", "kind": "run_end", "status": "refused", "cost_usd": 0}

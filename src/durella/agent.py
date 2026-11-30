@@ -201,13 +201,27 @@ class Run:
             parts.append(cur)
         for i, part in enumerate(parts):
             body = part if len(parts) == 1 else f"({i + 1}/{len(parts)})\n{part}"
-            try:
-                await self.gate.call("telegram_send", {"chat_id": self.tg.chat_id, "text": body},
-                                     lambda b=body: self.tg.send(b))
-            except Blocked as e:
-                self.trace.event("message_not_sent", reason=str(e), part=i + 1, parts=len(parts),
-                                 note="full digest is in out/digest.md")
-                return
+            for attempt in (1, 2):
+                try:
+                    await self.gate.call("telegram_send", {"chat_id": self.tg.chat_id, "text": body},
+                                         lambda b=body: self.tg.send(b))
+                    break
+                except Blocked as e:
+                    self.trace.event("message_not_sent", reason=str(e), part=i + 1, parts=len(parts),
+                                     note="full digest is in out/digest.md")
+                    return
+                except (asyncio.CancelledError, Killed):
+                    raise
+                except Exception as e:  # Telegram down or slow: never crash the run over a message
+                    err = f"{type(e).__name__}: {e}"[:200]
+                    if attempt == 1:
+                        self.trace.event("message_retry", error=err, part=i + 1)
+                        await asyncio.sleep(2)
+                        continue
+                    self.trace.event("message_not_sent", reason=err, part=i + 1, parts=len(parts),
+                                     note="Telegram unreachable; full digest is in out/digest.md")
+                    self.report["failed"].append(f"Telegram unreachable ({type(e).__name__}); digest saved in out/digest.md")
+                    return
 
     # ------------------------------------------------------------------
     async def _process(self, path):

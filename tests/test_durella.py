@@ -289,3 +289,18 @@ def test_long_digest_is_split_and_never_crashes_the_run(ws):
     assert summary["status"] == "done"
     sends = [e for e in ev if e["kind"] == "tool_call" and e["tool"] == "telegram_send"]
     assert len(sends) >= 2 and all(len(e["args"]["text"]) <= 4000 for e in sends)
+
+
+def test_telegram_outage_never_crashes_the_run(ws, monkeypatch):
+    # found while recording the demo: Telegram timed out and the run crashed
+    import httpx
+    from durella import telegram as tgmod
+
+    async def down(self, text):
+        raise httpx.ConnectTimeout("telegram unreachable")
+    monkeypatch.setattr(tgmod.Telegram, "send", down)
+    summary, ev = run(ws)
+    assert summary["status"] == "done"
+    kinds = [e["kind"] for e in ev]
+    assert "message_not_sent" in kinds and "message_retry" in kinds
+    assert (ws.out / "digest.md").exists()
