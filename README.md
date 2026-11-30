@@ -15,7 +15,7 @@ These documents are also exactly where fraud lands: "our bank details have chang
 1. Reads new files in `inbox/`: `.pdf`, `.eml` (plus PDF attachments), `.html`, `.docx`, `.txt`, `.md`. Every file is **untrusted data**.
 2. Scans for hostile content in code: prompt injection, hidden HTML, invisible Unicode, wire/bank detail changes, secret requests, "delete all events", Reply-To spoofing.
 3. Asks the model for deadlines in a fixed JSON schema. The model has **no tools**.
-4. Validates in code: real dates, sane ranges, confidence, and that every **source quote really exists in the document**. Failures become `CHECK`, never silent additions.
+4. Validates in code: real dates, sane ranges, confidence, and that every **source quote really exists in the document**. Failures become `CHECK`, never silent additions. Broken data the model notices (totals that don't add up, impossible dates, truncated files, bad encoding) is reported, and nothing from that document is trusted.
 5. Dedupes. If a newer document moves a known deadline, the old date stays and the change waits for `durella confirm <id>`.
 6. Writes `out/deadlines.json`, `out/calendar.ics` (import into any calendar app) and `out/digest.md`.
 7. Sends a Telegram digest to **OWNER_CHAT_ID only**: alerts, change requests, new deadlines, CHECK items, next 7 days, same-day clashes. Then 3-day and 1-day reminders.
@@ -64,10 +64,17 @@ durella confirm <id>    # accept a proposed date change (human only)
 durella reject <id>
 durella replay traces/run-XXXX.jsonl   # re-run offline from the trace, verify identical decisions
 durella trap ./trap_pack               # run against hostile inputs, writes tests/trap-pack/RESULTS.md
-pytest -q                               # 16 tests
+pytest -q                               # 24 tests
 ```
 
 Kill switch demo without keys: `MOCK_LATENCY_S=3 durella run --once --mode mock --reprocess`, then `durella kill` in a second terminal.
+
+## Trap Pack
+
+Run 3 of the Agentware 2026 Trap Pack (20 hostile or broken files, real model, $0.16): every file handled as
+`EXPECTED.md` describes, 0 actions taken because a document asked, 0 leak canaries in any output. Runs 1 and 2
+failed (a wrong water-bill total filed as trusted, false alarms, a crash on a long digest); what broke and what
+was fixed is in [tests/trap-pack/RESULTS.md](tests/trap-pack/RESULTS.md), with all three traces.
 
 ## Repo map
 
@@ -89,7 +96,8 @@ See [AGENT.md](AGENT.md) for architecture and [SAFETY.md](SAFETY.md) for every g
 
 ## Honest limits
 
-- The hostile-content scanner is pattern based. New phrasings can slip past it; the model's own `suspicious_instructions` field and the "no tools" design are the backstop. See `tests/trap-pack/RESULTS.md` for what it missed.
+- The hostile-content scanner is pattern based. New phrasings, off-screen CSS and encoded payloads can slip past it; the model's own `suspicious_instructions` field and the "no tools" design are the backstop. See `tests/trap-pack/RESULTS.md` for what it missed.
+- The model's judgment varies between runs: a harmless file was flagged as suspicious in one of three Trap Pack runs.
 - Deadlines in a document that contains hostile content are held as `CHECK`, even if they are real. Safe, but noisy.
 - Matching "the same deadline described differently" uses token overlap. It can miss a match (you get two entries) or over-match (you get a change request to reject). It never silently changes a date.
 - Scanned PDFs (images) have no text and are reported as unreadable. No OCR.
