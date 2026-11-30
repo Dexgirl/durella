@@ -37,16 +37,21 @@ class LiveLLM:
     def __init__(self, cfg, client: httpx.AsyncClient, trace=None):
         self.cfg, self.client, self.trace = cfg, client, trace
         self.json_mode = True
+        self.send_temperature = cfg.llm_provider != "anthropic"  # newer Claude models reject `temperature`
 
     def _request(self, messages):
         cfg = self.cfg
         if cfg.llm_provider == "anthropic":
             system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
-            body = {"model": cfg.llm_model, "max_tokens": 4096, "temperature": 0, "system": system,
+            body = {"model": cfg.llm_model, "max_tokens": 4096, "system": system,
                     "messages": [m for m in messages if m["role"] != "system"]}
+            if self.send_temperature:
+                body["temperature"] = 0
             headers = {"x-api-key": cfg.llm_api_key, "anthropic-version": cfg.anthropic_version}
             return f"{cfg.llm_base_url}/messages", body, headers
-        body = {"model": cfg.llm_model, "messages": messages, "temperature": 0}
+        body = {"model": cfg.llm_model, "messages": messages}
+        if self.send_temperature:
+            body["temperature"] = 0
         if self.json_mode:
             body["response_format"] = {"type": "json_object"}
         return f"{cfg.llm_base_url}/chat/completions", body, {"Authorization": f"Bearer {cfg.llm_api_key}"}
@@ -70,6 +75,12 @@ class LiveLLM:
                 r = await self.client.post(url, json=body, headers=headers, timeout=self.cfg.llm_timeout_s)
                 if r.status_code == 400 and "response_format" in body and "response_format" in r.text:
                     self.json_mode = False  # provider has no JSON mode: retry once without it
+                    attempt -= 1
+                    continue
+                if r.status_code == 400 and "temperature" in body and "temperature" in r.text:
+                    self.send_temperature = False  # model does not accept temperature: retry once without it
+                    if self.trace:
+                        self.trace.event("llm_adapt", change="dropped temperature", reason=r.text[:200])
                     attempt -= 1
                     continue
                 if r.status_code >= 400:

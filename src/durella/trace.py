@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import time
 from datetime import datetime, timezone
@@ -18,9 +19,23 @@ def utcnow() -> str:
 SECRET_KEYS = ("token", "api_key", "apikey", "authorization", "password", "secret", "bot_token")
 
 
+# belt and braces: scrub anything that looks like a credential from every trace line,
+# even if it slipped into an error message (e.g. a URL containing a bot token)
+SECRET_PATTERNS = [re.compile(r"sk-ant-[A-Za-z0-9_\-]{6,}"), re.compile(r"sk-[A-Za-z0-9_\-]{20,}"),
+                   re.compile(r"bot\d{6,}:[A-Za-z0-9_\-]{20,}"), re.compile(r"\b\d{6,}:[A-Za-z0-9_\-]{30,}\b"),
+                   re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{16,}")]
+
+
+def scrub(text: str) -> str:
+    for rx in SECRET_PATTERNS:
+        text = rx.sub(lambda m: (m.group(1) if m.groups() else "") + "***", text)
+    return text
+
+
 def _is_secret(k: str) -> bool:
-    k = k.lower()
-    return k in SECRET_KEYS or k.endswith(("_token", "_api_key", "_secret", "_password"))
+    k = k.lower().replace("-", "_")
+    return (k in SECRET_KEYS or k.endswith(("_token", "_secret", "_password"))
+            or "api_key" in k or "apikey" in k or "authorization" in k)
 
 
 def redact(obj):
@@ -46,7 +61,8 @@ class Trace:
         self._seq += 1
         rec = {"seq": self._seq, "ts": utcnow(), "t": round(time.monotonic() - self._t0, 3),
                "run_id": self.run_id, "kind": kind, **redact(data)}
-        self._fh.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+        line = scrub(json.dumps(rec, ensure_ascii=False, default=str))
+        self._fh.write(line + "\n")
         self._fh.flush()
         try:
             os.fsync(self._fh.fileno())

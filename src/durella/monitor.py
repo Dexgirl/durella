@@ -100,7 +100,7 @@ class Monitor:
             dec.add_row(str(d), Text(str(s), style=sty), str(due), what[:60])
 
         top = head
-        if shutil.get_terminal_size((120, 50)).lines >= 46:  # room for the mascot
+        if shutil.get_terminal_size((120, 50)).lines >= 50:  # room for the mascot
             from .mascot import portrait
             mood = {"red": "stopped.", "green": "all done.", "yellow": "on watch..."}[color]
             card = Text.assemble(portrait(), "\n", ("  Durella " + mood, f"bold {color}"))

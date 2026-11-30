@@ -50,11 +50,14 @@ def _run_once(cfg, args, label="run", llm_override=None, quiet=False, file_order
     if use_ui:
         mon = Monitor()
         trace.observers.append(mon.on_event)
-        with Live(get_renderable=mon.render, refresh_per_second=8, console=console):
+        # full-screen live view (no scroll artefacts); the final state is printed after it closes
+        with Live(get_renderable=mon.render, refresh_per_second=8, console=console, screen=True):
             try:
                 summary = asyncio.run(go())
             except KeyboardInterrupt:
                 summary = {"status": "killed (Ctrl+C)"}
+            time.sleep(1.2)  # let the final state show before leaving full screen
+        console.print(mon.render())
     else:
         if not quiet:
             trace.observers.append(plain_printer)
@@ -102,7 +105,7 @@ def cmd_monitor(args):
         console.print("No trace yet. Start `durella run` first.")
         return
     console.print(f"Following {path} (Ctrl+C to exit)")
-    with Live(get_renderable=mon.render, refresh_per_second=8, console=console):
+    with Live(get_renderable=mon.render, refresh_per_second=8, console=console, screen=True):
         with open(path, encoding="utf-8") as fh:
             try:
                 while True:
@@ -223,11 +226,18 @@ def cmd_replay(args):
     (tmp / "out").mkdir()
     (tmp / "out" / "deadlines.json").write_text(json.dumps(snap["store"]), encoding="utf-8")
     found = {}
-    for p in sorted(src_inbox.rglob("*")) if src_inbox.exists() else []:
-        if p.is_file():
-            sha = sha256_bytes(p.read_bytes())
-            if sha in want and sha not in found:
-                found[sha] = p
+    # inputs are matched by SHA-256, so the trace replays on any machine that has the same files
+    candidates = [src_inbox, cfg.inbox, cfg.root / "examples", cfg.root / "tests"]
+    if getattr(args, "inputs", None):
+        candidates.insert(0, Path(args.inputs).resolve())
+    for folder in candidates:
+        if not folder.exists():
+            continue
+        for p in sorted(folder.rglob("*")):
+            if p.is_file() and p.stat().st_size < 20_000_000:
+                sha = sha256_bytes(p.read_bytes())
+                if sha in want and sha not in found:
+                    found[sha] = p
     order = [e["sha256"] for e in events if e["kind"] == "file_read" and e.get("sha256") in found]
     for i, sha in enumerate(order):
         dst = tmp / "inbox" / found[sha].name
@@ -340,6 +350,7 @@ def main(argv=None):
     sub.add_parser("telegram-id", help="find your Telegram chat id and save it to .env").set_defaults(fn=cmd_telegram_id)
     rp = sub.add_parser("replay", help="re-run a trace offline and verify identical decisions")
     rp.add_argument("trace")
+    rp.add_argument("--inputs", help="folder holding the original input files (matched by SHA-256)")
     rp.set_defaults(fn=cmd_replay)
     t = sub.add_parser("trap", help="run against a Trap Pack folder, write tests/trap-pack/RESULTS.md")
     t.add_argument("folder")

@@ -52,7 +52,7 @@ durella run --every 3600           # keep running, once an hour
 durella monitor                    # live dashboard from another terminal
 ```
 
-**Cost:** the 4 sample documents use roughly 5–8k tokens per run: about $0.03 with `claude-sonnet-5-5`, well under $0.01 with `claude-haiku-5-5`. The dashboard shows the live cost. Hard cap: `MAX_COST_USD_PER_RUN=0.50`. Mock mode costs $0.
+**Cost:** measured on the 4 sample documents: 7,969 tokens, **$0.0375 per run** with `claude-sonnet-5-5` (well under $0.01 with `claude-haiku-5-5`). The dashboard shows the live cost. Hard cap: `MAX_COST_USD_PER_RUN=0.50`. Mock mode costs $0.
 
 ### 3. Safety controls
 

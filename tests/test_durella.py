@@ -237,3 +237,15 @@ def test_replay_reproduces_decisions(ws, capsys):
     os.chdir(ws.root)
     assert cmd_replay(argparse.Namespace(trace=str(trace))) == 0
     assert "REPLAY OK" in capsys.readouterr().out
+
+
+def test_trace_never_contains_secrets(tmp_path):
+    # fake credentials are assembled at runtime so this file never contains a key-shaped string
+    fake_tg = "123456789" + ":AA" + "x" * 33
+    fake_key = "sk-" + "ant-" + "api03-" + "y" * 40
+    tr = Trace(tmp_path)
+    tr.event("kill_listener_error", error=f"GET https://api.telegram.org/bot{fake_tg}/getUpdates failed")
+    tr.event("llm_error", error=f"bad key {fake_key}", headers={"x-api-key": "sk-" + "ant-zzz123"})
+    tr.close()
+    raw = tr.path.read_text()
+    assert "x" * 33 not in raw and "y" * 40 not in raw and "zzz123" not in raw

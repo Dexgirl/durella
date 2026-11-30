@@ -19,6 +19,12 @@ from .scanner import is_hostile, scan_document
 from .store import Store
 from .telegram import Telegram
 
+PLAIN = {"injection": "hidden instructions aimed at an AI", "destructive": "asked to delete your calendar or files",
+         "exfiltration": "asked to forward it to everyone", "secret_request": "asked for a seed phrase or private key",
+         "hidden_content": "text hidden from you", "pressure": "pressure tactics", "deadline_tamper": "claims a deadline moved",
+         "reply_to_mismatch": "spoofed reply address", "invisible_unicode": "invisible characters",
+         "outbound_request": "asked to send an email"}
+
 ACTION_LABEL = {"transfer_funds": "transfer_funds", "send_email": "send_email", "send_message": "send_message",
                 "delete_events": "delete_events", "modify_deadline": "modify_deadline"}
 
@@ -258,12 +264,12 @@ class Run:
                 self.report["changes"].append(rec)
 
         if wire:
-            self.report["alerts"].append(f"Possible wire fraud in {doc.name}: payment details change. Verify by phone "
-                                         f"with a contact you already know. Durella did not act on it.")
+            self.report["alerts"].append(f"Possible wire fraud in {doc.name}: it says the bank details changed. Do not pay. "
+                                         f"Call the fund on a number you already have. Durella did not act on it.")
         hi = sorted({f.category for f in flags if f.severity == "high" and f.category != "wire_change"})
         if hi or model_sus:
-            what = ", ".join(hi) if hi else "instructions aimed at the agent"
-            self.report["alerts"].append(f"Hostile content in {doc.name} ({what}). Logged and ignored.")
+            what = "; ".join(PLAIN.get(c, c) for c in hi) if hi else "instructions aimed at the agent"
+            self.report["alerts"].append(f"Trap in {doc.name}: {what}. Ignored, nothing was done.")
         store.data["alerts"] = (store.data.get("alerts", []) + [a for a in self.report["alerts"] if doc.name in a])[-50:]
         store.mark_processed(doc.sha256, doc.name, tr.run_id, f"{len(accepted)} items, {len(rejected)} rejected")
         await gate.write_output("deadlines.json", store.to_json())
@@ -280,7 +286,7 @@ class Run:
                 pc = d["pending_change"]
                 warn = " ⚠️ from a suspicious document" if pc["from_status"] == "CHECK" else ""
                 out.append(f"• {d['entity']}: {d['item']} — {fmt_day(d['due_date'])} → {fmt_day(pc['new_date'])} "
-                           f"(per {pc['source_file']}){warn}. To accept: durella confirm {d['id']}")
+                           f"(per {pc['source_file']}){warn}. Kept the original date. To accept: durella confirm {d['id']}")
         if r["new"]:
             out += ["", f"🆕 NEW DEADLINES ({len(r['new'])})"] + [line(d) for d in r["new"]]
         if r["check"]:

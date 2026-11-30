@@ -56,7 +56,7 @@ Network egress is limited in the HTTP client itself to the configured LLM host a
 
 ## Models used
 
-- Extraction model: **Anthropic `claude-sonnet-5-5`** via the Claude Messages API (temperature 0, max 4096 output tokens). Swappable with `LLM_MODEL`; `LLM_BASE_URL` can also point at any OpenAI-compatible chat-completions API (JSON mode used when supported).
+- Extraction model: **Anthropic `claude-sonnet-5-5`** via the Claude Messages API (default sampling, since this model rejects `temperature`; max 4096 output tokens). Swappable with `LLM_MODEL`; `LLM_BASE_URL` can also point at any OpenAI-compatible chat-completions API (JSON mode used when supported).
 - Mock mode: recorded responses from that model in `examples/recorded/`, or the deterministic `rules-v1` regex extractor in `extract.py`.
 - Built with AI coding help (Claude) during the hackathon window.
 
