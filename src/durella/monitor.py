@@ -5,6 +5,7 @@ Used two ways: inside `durella run` (default when attached to a terminal), and a
 scheduled background run can be watched live."""
 from __future__ import annotations
 
+import shutil
 import time
 from collections import deque
 
@@ -98,7 +99,14 @@ class Monitor:
             sty = {"OK": "green", "CHECK": "yellow", "CHANGE_PENDING": "magenta", "PAST": "dim"}.get(s, "")
             dec.add_row(str(d), Text(str(s), style=sty), str(due), what[:60])
 
-        parts = [Panel(head, border_style=color), calls, dec]
+        top = head
+        if shutil.get_terminal_size((120, 50)).lines >= 46:  # room for the mascot
+            from .mascot import portrait
+            mood = {"red": "stopped.", "green": "all done.", "yellow": "on watch..."}[color]
+            card = Text.assemble(portrait(), "\n", ("  Durella " + mood, f"bold {color}"))
+            top = Table.grid(padding=(0, 3))
+            top.add_row(card, head)
+        parts = [Panel(top, border_style=color), calls, dec]
         if self.alerts:
             parts.append(Panel("\n".join(self.alerts), title="Hostile input detected (not followed)", border_style="red"))
         return Group(*parts)

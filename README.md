@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/durella-640.png" width="300" alt="Durella, the investor deadline agent mascot"></p>
+
 # Durella
 
 **An unattended agent that reads your deal docs and investor emails, catches every capital call, pro-rata and unlock deadline, and refuses instructions hidden in them, including fake wire changes.**
